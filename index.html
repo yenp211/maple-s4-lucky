@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S4挑戰者幸運箱統計</title>
+<style>
+/* 薰衣草奶霧 × 玫瑰粉 配色 */
+:root {
+  --surface-1: #faf8fb;       /* 整體大背景：極淺薰衣草白 */
+  --surface-2: #ffffff;       /* 卡片背景：純白 */
+  --text-primary: #33303a;    /* 主要文字：暖炭紫灰 */
+  --text-secondary: #6b6574;  /* 次要文字 */
+  --text-muted: #aaa3b3;      /* 提示文字 */
+  --border: #efe9f3;          /* 一般邊框 */
+  --border-strong: #dcd3e3;   /* 強調邊框 */
+
+  --fill-accent: #7d6b95;     /* 標籤頁與主按鈕：霧紫 */
+  --bg-accent: #f6f2fa;       /* 選中背景 */
+  --border-accent: #d9cce6;   /* 選中邊框 */
+
+  --fill-success: #d4849a;    /* 比例條：玫瑰粉 */
+  --bg-success: #fdf4f6;      /* 中獎整列高亮：極淡粉 */
+  --border-success: #f3d9e0;  /* 中獎邊框 */
+  --text-success: #a8506a;    /* 中獎文字：莓果玫瑰 */
+
+  --bg-chip: #f1ecf6;         /* 小標籤 / 比例條底色 */
+  --border-chip: #e3daec;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background-color: var(--surface-1);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+}
+.wrap {
+  padding: 2.5rem 1.5rem;
+  max-width: 1000px;
+  margin: 0 auto;
+}
+
+.top-bar {
+  display: flex;
+  align-items: center;
+  margin-bottom: 2rem;
+}
+.top-bar h2 {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--text-primary);
+  letter-spacing: 0.05em;
+}
+
+.btn {
+  padding: 8px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: all 0.2s ease;
+}
+.btn:hover {
+  background: var(--surface-1);
+  color: var(--text-primary);
+  border-color: var(--text-secondary);
+}
+.btn.primary {
+  background: var(--fill-accent);
+  color: #fff;
+  border-color: var(--fill-accent);
+}
+.btn.primary:hover {
+  opacity: 0.92;
+}
+
+.tab-bar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 2rem;
+  border-bottom: 1px solid var(--border);
+}
+.tab {
+  padding: 10px 18px;
+  font-size: 14px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  border: 1px solid transparent;
+  border-bottom: none;
+  margin-bottom: -1px;
+  border-top-left-radius: 6px;
+  border-top-right-radius: 6px;
+  transition: all 0.2s ease;
+}
+.tab:hover {
+  color: var(--text-primary);
+}
+.tab.active {
+  color: var(--fill-accent);
+  background: var(--surface-2);
+  border-color: var(--border) var(--border) transparent var(--border);
+  font-weight: 600;
+}
+
+.section { display: none; }
+.section.active { display: block; }
+
+.player-list {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 1.5rem;
+}
+.player-chip {
+  padding: 6px 14px;
+  border-radius: 20px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  color: var(--text-secondary);
+  transition: all 0.2s ease;
+}
+.player-chip:hover {
+  background: var(--surface-1);
+  color: var(--text-primary);
+}
+.player-chip.active {
+  border-color: var(--fill-accent);
+  color: #fff;
+  background: var(--fill-accent);
+}
+.player-chip.logout {
+  background: var(--bg-chip);
+  border-color: var(--border-chip);
+  color: var(--text-secondary);
+}
+
+.week-select {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 1.5rem;
+}
+.week-select select, .stats-select select {
+  flex: 1;
+  padding: 10px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text-primary);
+  font-size: 14px;
+  outline: none;
+  cursor: pointer;
+}
+.stats-select select { width: 100%; }
+
+.prize-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+.prize-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  cursor: pointer;
+  user-select: none;
+  transition: all 0.15s ease;
+}
+.prize-row:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-1);
+}
+.prize-row.active-count {
+  border-color: var(--border-success);
+  background: var(--bg-success);
+}
+.prize-row.active-count label {
+  color: var(--text-success);
+  font-weight: 500;
+}
+.prize-row label {
+  flex: 1;
+  font-size: 13px;
+  color: var(--text-primary);
+  cursor: pointer;
+  line-height: 1.4;
+}
+
+.counter-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.counter-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.1s ease;
+}
+.counter-btn:hover {
+  background: var(--border);
+  color: var(--text-primary);
+}
+.counter-val {
+  font-size: 14px;
+  font-weight: 600;
+  min-width: 18px;
+  text-align: center;
+  color: var(--text-muted);
+}
+.prize-row.active-count .counter-val {
+  color: var(--text-success);
+}
+
+.section-label {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--fill-accent);
+  margin: 1.8rem 0 12px;
+  padding-left: 4px;
+  border-left: 3px solid var(--fill-accent);
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  margin-bottom: 1.5rem;
+}
+.stat-card {
+  background: var(--surface-2);
+  border-radius: 8px;
+  padding: 16px;
+  border: 1px solid var(--border);
+}
+.stat-label {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+.stat-val {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.tbl-wrap {
+  overflow-x: auto;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  margin-bottom: 1.5rem;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  min-width: 500px;
+}
+th {
+  padding: 12px 14px;
+  text-align: left;
+  font-weight: 600;
+  background: var(--surface-1);
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border);
+}
+td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-primary);
+}
+tr:last-child td { border-bottom: none; }
+
+tr.highlight td {
+  background-color: var(--bg-success) !important;
+}
+
+.badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.badge-prize {
+  background: var(--bg-chip);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-chip);
+}
+.badge-none {
+  background: var(--surface-1);
+  color: var(--text-muted);
+}
+.empty {
+  text-align: center;
+  padding: 2.5rem;
+  color: var(--text-muted);
+}
+
+.add-player-row {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 1.5rem;
+}
+.add-player-row input {
+  flex: 1;
+  padding: 10px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text-primary);
+  font-size: 14px;
+  outline: none;
+}
+.add-player-row input:focus {
+  border-color: var(--fill-accent);
+}
+#loading-screen {
+  position: fixed; top:0; left:0; width:100%; height:100%;
+  background: var(--surface-1); display: flex; align-items: center;
+  justify-content: center; font-size: 14px; color: var(--text-secondary);
+  z-index: 999; transition: opacity 0.3s ease;
+  text-align: center; padding: 0 1.5rem;
+}
+
+.prob-bar-container {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.prob-bar-bg {
+  flex: 1;
+  height: 8px;
+  background: var(--bg-chip);
+  border-radius: 4px;
+  overflow: hidden;
+  max-width: 160px;
+}
+.prob-bar-fill {
+  height: 100%;
+  background: var(--fill-success);
+  border-radius: 4px;
+}
+.prob-text {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  min-width: 45px;
+}
+
+/* 主頁引導選單的成員按鈕 */
+.welcome-chips-container {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin: 1rem 0 1.5rem;
+}
+.welcome-chip {
+  padding: 8px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-1);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.welcome-chip:hover {
+  border-color: var(--fill-accent);
+  background: var(--bg-accent);
+}
+</style>
+</head>
+<body>
+
+<div id="loading-screen">雲端資料同步中...</div>
+
+<div class="wrap">
+<div class="top-bar">
+  <h2>S4挑戰者幸運箱自己統計看血統 ก็็็็็็็็็็็็็ʕ•͡ᴥ•ʔ ก้้้้้้้้้้้</h2>
+</div>
+
+<div class="tab-bar">
+  <div class="tab active" onclick="switchTab('record')">記錄抽獎</div>
+  <div class="tab" onclick="switchTab('stats')">統計總覽</div>
+  <div class="tab" onclick="switchTab('players')">請輸入你的名字</div>
+</div>
+
+<div class="section active" id="tab-record">
+  <div class="player-list" id="player-chips"></div>
+  <div class="week-select">
+    <select id="week-select" onchange="renderPrizes()"></select>
+  </div>
+  <div class="prize-grid" id="prize-grid"></div>
+</div>
+
+<div class="section" id="tab-stats">
+  <div class="stats-select" style="margin-bottom: 1.5rem;">
+    <label style="font-size:12px; color:var(--text-secondary); display:block; margin-bottom:6px; font-weight:600;">選擇要檢視的成員明細：</label>
+    <select id="stats-player-filter" onchange="renderStats()"></select>
+  </div>
+
+  <div class="section-label" id="stats-card-title">數據看板 (僅計廣播品項)</div>
+  <div class="stats-grid" id="stats-cards"></div>
+  
+  <div class="section-label" id="stats-rank-title">廣播品項分佈排行</div>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>品項名稱</th><th>累積數量</th><th>分佈比例 (佔廣播總量)</th></tr></thead>
+      <tbody id="global-prob-tbody"></tbody>
+    </table>
+  </div>
+
+  <div class="section-label" id="stats-detail-title">每週紀錄明細</div>
+  <div class="tbl-wrap">
+    <table id="stats-table"><thead></thead><tbody></tbody></table>
+  </div>
+</div>
+
+<div class="section" id="tab-players">
+  <div class="section-label">新增成員</div>
+  <div class="add-player-row">
+    <input type="text" id="new-player-input" placeholder="輸入名字" onkeydown="if(event.key==='Enter')addPlayer()">
+    <button class="btn primary" onclick="addPlayer()">新增</button>
+  </div>
+  <div class="section-label">目前成員</div>
+  <div id="player-manage-list"></div>
+</div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyBnelYJnphxiM_ErbgyQx-5g3LiwDVqNUs",
+  authDomain: "maple-lucky-tracker-7e739.firebaseapp.com",
+  databaseURL: "https://maple-lucky-tracker-7e739-default-rtdb.firebaseio.com",
+  projectId: "maple-lucky-tracker-7e739",
+  storageBucket: "maple-lucky-tracker-7e739.firebasestorage.app",
+  messagingSenderId: "408553743543",
+  appId: "1:408553743543:web:f98b0f605a15e852865932"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// 管理員暗號（必須與 Firebase 規則一致）
+const ADMIN_SECRET = "777";
+
+// ⭐ S4 專用的資料路徑，避免跟 S3 的資料混在一起
+// 注意：Firebase 規則要同時允許這個新路徑
+const DB_PATH = 'tracker-state-s4';
+const LOCAL_PLAYER_KEY = 'my_lucky_player_id_s4';
+
+// 安全的本機儲存（CodePen 等 iframe 環境可能擋掉 localStorage，擋掉時不會當機）
+const store = {
+  get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
+  set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} },
+  remove(k){ try{ localStorage.removeItem(k); }catch(e){} }
+};
+
+// 完整清單（S4）
+const PRIZES = [
+  "挑戰者幸運票券 50",
+  "挑戰者幸運票券 100",
+  "挑戰者幸運票券 500",
+  "灰色貓貓玩偶頭套兌換券",
+  "灰色貓貓玩偶裝兌換券",
+  "灰色貓貓手套兌換券",
+  "喵喵毛線團兌換券",
+  "灰色貓貓尾巴兌換券",
+  "卡勒馬白銀方塊",
+  "卡勒馬黃金方塊",
+  "卡勒馬星力17星強化券(200級)",
+  "永恆傳說Boss飾品選擇箱",
+  "傳說潛在能力賦予卷軸100%",
+  "永恆的黃金發條",
+  "永恆傳說頂級培羅德飾品選擇箱",
+  "永恆米特拉的憤怒選擇箱",
+  "永恆星力20星強化券(200級)",
+  "永恆18星永恆防具選擇箱",
+  "永恆20星混沌的漆黑飾品箱"
+];
+
+// 藍廣品項（有 * 的）
+const BROADCAST_ITEMS = [
+  "挑戰者幸運票券 50",
+  "挑戰者幸運票券 100",
+  "挑戰者幸運票券 500",
+  "永恆傳說Boss飾品選擇箱",
+  "傳說潛在能力賦予卷軸100%",
+  "永恆的黃金發條",
+  "永恆傳說頂級培羅德飾品選擇箱",
+  "永恆米特拉的憤怒選擇箱",
+  "永恆星力20星強化券(200級)",
+  "永恆18星永恆防具選擇箱",
+  "永恆20星混沌的漆黑飾品箱"
+];
+
+// S4 週次：2026/12/2 ～ 2027/4/6（共 18 週）
+function genWeeks(){
+  const weeks=[];
+  let d=new Date(2026,11,2);
+  const end=new Date(2027,3,6);
+  let w=1;
+  while(d<=end){
+    const e=new Date(d);e.setDate(e.getDate()+6);
+    const fmt=dt=>`${dt.getMonth()+1}/${dt.getDate()}`;
+    weeks.push({label:`第${w}週 (${fmt(d)}–${fmt(e)})`,key:`w${w}`});
+    d.setDate(d.getDate()+7);w++;
+  }
+  return weeks;
+}
+const WEEKS=genWeeks();
+
+let state={
+  players:[], 
+  records:{}, 
+  activePlayer:'',
+  activeWeek:WEEKS[0].key
+};
+
+db.ref(DB_PATH).on('value', (snapshot) => {
+  const val = snapshot.val();
+  if (val) {
+    state.players = val.players || [];
+    state.records = val.records || {};
+    
+    const savedLocalPlayer = store.get(LOCAL_PLAYER_KEY);
+    
+    if (state.players.length > 0) {
+      if (savedLocalPlayer && state.players.find(p => p.id === savedLocalPlayer)) {
+        state.activePlayer = savedLocalPlayer;
+      } else {
+        state.activePlayer = '';
+      }
+    } else {
+      state.activePlayer = '';
+    }
+  } else {
+    state.players = [];
+    state.records = {};
+    state.activePlayer = '';
+  }
+  
+  document.getElementById('loading-screen').style.opacity = '0';
+  setTimeout(() => document.getElementById('loading-screen').style.display = 'none', 300);
+  
+  const filterSel = document.getElementById('stats-player-filter');
+  if(filterSel) {
+    const currentSel = filterSel.value;
+    let html = `<option value="all">ʕʘ̅͜ʘ̅ʔ 整體累計</option>`;
+    state.players.forEach(p => {
+      html += `<option value="${p.id}">👤 ${p.name} 的個人明細</option>`;
+    });
+    filterSel.innerHTML = html;
+    if(currentSel && [...filterSel.options].some(o => o.value === currentSel)) {
+      filterSel.value = currentSel;
+    }
+  }
+
+  render();
+}, (error) => {
+  // 讀取失敗（通常是 Firebase 規則沒有開放這個路徑）
+  console.error(error);
+  document.getElementById('loading-screen').innerHTML =
+    '讀取失敗：Firebase 規則沒有開放 ' + DB_PATH + ' 的讀取權限，請到後台 Rules 新增。';
+});
+
+// 每次寫入都帶上 access_pass，Firebase 規則檢查對了才放行
+function syncToCloud() {
+  db.ref(DB_PATH).set({
+    players: state.players,
+    records: state.records,
+    access_pass: ADMIN_SECRET
+  }).catch((error) => {
+    alert("儲存失敗！可能您的網頁暗號(ADMIN_SECRET)與 Firebase 後台設定的不符，或規則尚未開放 " + DB_PATH + " 這個路徑。");
+    console.error(error);
+  });
+}
+
+function getRecordObj(pid, wk){
+  if(!pid) return {};
+  if(!state.records[pid]) state.records[pid]={};
+  if(!state.records[pid][wk]) state.records[pid][wk]={};
+  return state.records[pid][wk];
+}
+
+function changeCount(prize, delta, event){
+  if(event) event.stopPropagation();
+  if(!state.activePlayer) return; 
+  
+  const rec = getRecordObj(state.activePlayer, state.activeWeek);
+  const current = rec[prize] || 0;
+  const next = current + delta;
+  
+  if(next <= 0){
+    if (state.records[state.activePlayer] && state.records[state.activePlayer][state.activeWeek]) {
+      delete state.records[state.activePlayer][state.activeWeek][prize];
+    }
+  } else {
+    state.records[state.activePlayer][state.activeWeek][prize] = next;
+  }
+  syncToCloud(); 
+}
+
+function renderPlayers(){
+  const el=document.getElementById('player-chips');
+  if(!state.activePlayer || !state.players || !state.players.length) {
+    el.innerHTML = ``;
+    return;
+  }
+  
+  let html = state.players.map(p=>`
+    <div class="player-chip ${p.id===state.activePlayer?'active':''}" onclick="selectPlayer('${p.id}')">
+      ${p.name}
+    </div>`).join('');
+    
+  html += `<div class="player-chip logout" onclick="logoutPlayer()">👤 換人記錄</div>`;
+  el.innerHTML = html;
+}
+
+function selectPlayer(id){
+  state.activePlayer = id;
+  store.set(LOCAL_PLAYER_KEY, id); 
+  renderPrizes();
+  renderPlayers();
+}
+
+function logoutPlayer(){
+  store.remove(LOCAL_PLAYER_KEY); 
+  state.activePlayer = '';
+  renderPrizes();
+  renderPlayers();
+}
+
+function renderWeeks(){
+  const sel=document.getElementById('week-select');
+  if(!sel.innerHTML) {
+    sel.innerHTML=WEEKS.map(w=>`<option value="${w.key}" ${w.key===state.activeWeek?'selected':''}>${w.label}</option>`).join('');
+  }
+  sel.onchange=()=>{state.activeWeek=sel.value;renderPrizes();};
+}
+
+function renderPrizes(){
+  state.activeWeek=document.getElementById('week-select').value;
+  
+  if(!state.activePlayer) {
+    let existPlayersHtml = '';
+    
+    if(state.players && state.players.length > 0) {
+      existPlayersHtml = `
+        <p style="font-size: 13px; color: var(--text-secondary); margin: 1.5rem 0 0.5rem; font-weight:600;">你是已經在名單內的人嗎？直接點選你：</p>
+        <div class="welcome-chips-container">
+          ${state.players.map(p => `<div class="welcome-chip" onclick="selectPlayer('${p.id}')">👤 ${p.name}</div>`).join('')}
+        </div>
+        <div style="border-top:1px dashed var(--border-strong); margin: 1.5rem 0; height:0;"></div>
+        <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 0.8rem; font-weight:600;">如果是第一次來的新朋友，請在下面輸入你的名字：</p>
+      `;
+    } else {
+      existPlayersHtml = `
+        <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 1.5rem;">
+          目前雲端還沒有任何人建立成員喔，輸入你的名字來當開荒第一人吧：
+        </p>
+      `;
+    }
+
+    document.getElementById('prize-grid').innerHTML = `
+      <div class="empty" style="grid-column: 1 / -1; padding: 3rem 1.5rem; background: var(--surface-2); border: 1px dashed var(--border-strong); border-radius: 12px; margin-top: 1rem; width: 100%;">
+        <p style="font-size: 16px; color: var(--text-primary); font-weight: 600; margin-bottom: 8px;">
+          ʕ̡̢̡ʘ̅͟͜͡ʘ̲̅ʔ̢̡̢ 一起來看看S4上了幾次廣
+        </p>
+        
+        ${existPlayersHtml}
+        
+        <div class="add-player-row" style="max-width: 400px; margin: 0 auto; margin-bottom: 0;">
+          <input type="text" id="first-player-input" placeholder="例如：小楓" onkeydown="if(event.key==='Enter')addFirstPlayer()">
+          <button class="btn primary" onclick="addFirstPlayer()">創建新角色</button>
+        </div>
+      </div>
+    `;
+    return;
+  }
+  
+  const rec = getRecordObj(state.activePlayer, state.activeWeek);
+  document.getElementById('prize-grid').innerHTML=PRIZES.map(p=>{
+    const count = rec[p] || 0;
+    const safePrize = p.replace(/'/g,"\\'");
+    return `<div class="prize-row ${count > 0 ? 'active-count' : ''}" onclick="changeCount('${safePrize}', 1)">
+      <label>${p}</label>
+      <div class="counter-box">
+        ${count > 0 ? `<div class="counter-btn" onclick="changeCount('${safePrize}', -1, event)">-</div>` : ''}
+        <div class="counter-val">${count}</div>
+        <div class="counter-btn" onclick="changeCount('${safePrize}', 1, event)">+</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderStats(){
+  const filterMode = document.getElementById('stats-player-filter')?.value || 'all';
+  const el=document.getElementById('stats-cards');
+  const tbl=document.getElementById('stats-table');
+  const probBody = document.getElementById('global-prob-tbody');
+  
+  if(!state.players || !state.players.length) {
+    el.innerHTML = `<div class="stat-card"><div class="stat-label">合計</div><div class="stat-val">0 次</div></div>`;
+    tbl.querySelector('thead').innerHTML = '';
+    tbl.querySelector('tbody').innerHTML = `<tr><td colspan="4" class="empty">暫無成員資料</td></tr>`;
+    probBody.innerHTML = `<tr><td colspan="3" class="empty">暫無數據</td></tr>`;
+    return;
+  }
+
+  let totalBroadcastCount = 0; 
+  let broadcastPrizeCounts = {};
+  let playerBroadcastCounts = {}; 
+  
+  BROADCAST_ITEMS.forEach(p => broadcastPrizeCounts[p] = 0);
+  
+  state.players.forEach(p => {
+    playerBroadcastCounts[p.id] = 0;
+    WEEKS.forEach(w => {
+      const rec = getRecordObj(p.id, w.key);
+      Object.entries(rec).forEach(([pName, c]) => {
+        if (BROADCAST_ITEMS.includes(pName)) {
+          broadcastPrizeCounts[pName] += c;
+          totalBroadcastCount += c;
+          playerBroadcastCounts[p.id] += c;
+        }
+      });
+    });
+  });
+
+  if (filterMode === 'all') {
+    document.getElementById('stats-card-title').textContent = '全體成員累積統計 (僅計算藍廣)';
+    document.getElementById('stats-rank-title').textContent = '這些都是藍廣';
+    document.getElementById('stats-detail-title').textContent = '全體成員 × 每週完整明細';
+
+    el.innerHTML = state.players.map(p => `
+      <div class="stat-card">
+        <div class="stat-label">${p.name} 的藍廣總數</div>
+        <div class="stat-val" style="color:var(--text-success)">${playerBroadcastCounts[p.id]} 次</div>
+      </div>
+     `).join('');
+
+    const sorted = Object.entries(broadcastPrizeCounts).filter(([_, c]) => c > 0).sort((a,b)=>b[1]-a[1]);
+    if(sorted.length === 0) {
+      probBody.innerHTML = `<tr><td colspan="3" class="empty">目前尚無廣播品項紀錄數據 😶</td></tr>`;
+    } else {
+      probBody.innerHTML = sorted.map(([name, c]) => {
+        const pct = totalBroadcastCount > 0 ? ((c / totalBroadcastCount) * 100).toFixed(1) : 0;
+        return `<tr><td style="font-weight: 500;">${name}</td><td style="font-weight:600">${c} 個</td><td><div class="prob-bar-container"><div class="prob-bar-bg"><div class="prob-bar-fill" style="width:${pct}%"></div></div><span class="prob-text">${pct}%</span></div></td></tr>`;
+      }).join('');
+    }
+
+    tbl.querySelector('thead').innerHTML = `<tr><th>成員</th><th>週次</th><th>獲得品項內容 (數量)</th><th>藍廣單週累計</th></tr>`;
+    let html = '';
+    state.players.forEach(p => {
+      WEEKS.forEach(w => {
+        const rec = getRecordObj(p.id, w.key);
+        const allItems = Object.entries(rec).filter(([n, _]) => PRIZES.includes(n));
+        
+        if(allItems.length === 0) {
+          html += `<tr><td>${p.name}</td><td style="color:var(--text-secondary)">${w.label}</td><td><span class="badge badge-none">—</span></td><td>0</td></tr>`;
+        } else {
+          let broadcastSum = 0;
+          const badges = allItems.map(([n, c]) => { 
+            if(BROADCAST_ITEMS.includes(n)) {
+              broadcastSum += c; 
+              return `<span class="badge badge-prize" style="margin:2px; background:var(--bg-success); color:var(--text-success); border-color:var(--border-success); font-weight:600;">${n} x${c}</span>`; 
+            }
+            return `<span class="badge badge-none" style="margin:2px; opacity:0.6;">${n} x${c}</span>`; 
+          }).join(' ');
+          
+          const rowClass = broadcastSum > 0 ? 'class="highlight"' : '';
+          html += `<tr ${rowClass}><td>${p.name}</td><td style="color:var(--text-secondary)">${w.label}</td><td>${badges}</td><td style="font-weight:600; color:var(--text-success)">${broadcastSum}</td></tr>`;
+        }
+      });
+    });
+    tbl.querySelector('tbody').innerHTML = html;
+
+  } else {
+    const targetPlayer = state.players.find(p => p.id === filterMode);
+    if (!targetPlayer) return;
+
+    document.getElementById('stats-card-title').textContent = `${targetPlayer.name} 的數據記錄 (僅計廣播品項)`;
+    document.getElementById('stats-rank-title').textContent = `${targetPlayer.name} 的藍廣分佈`;
+    document.getElementById('stats-detail-title').textContent = `${targetPlayer.name} 的每週紀錄明細`;
+
+    let pBroadcastPrizeCounts = {};
+    BROADCAST_ITEMS.forEach(p => pBroadcastPrizeCounts[p] = 0);
+    
+    WEEKS.forEach(w => {
+      const rec = getRecordObj(targetPlayer.id, w.key);
+      Object.entries(rec).forEach(([n, c]) => {
+        if (BROADCAST_ITEMS.includes(n)) pBroadcastPrizeCounts[n] += c;
+      });
+    });
+
+    const pBroadcastTotal = playerBroadcastCounts[targetPlayer.id] || 0;
+
+    el.innerHTML = `
+      <div class="stat-card" style="grid-column: 1 / -1;">
+        <div class="stat-label">累積抽中廣播大獎總次數</div>
+        <div class="stat-val" style="color:var(--text-success); font-size: 26px;">${pBroadcastTotal} 次</div>
+      </div>
+    `;
+
+    const pSorted = Object.entries(pBroadcastPrizeCounts).filter(([_, c]) => c > 0).sort((a,b)=>b[1]-a[1]);
+    if(pSorted.length === 0) {
+      probBody.innerHTML = `<tr><td colspan="3" class="empty">該成員目前尚未有任何廣播品項紀錄 😶</td></tr>`;
+    } else {
+      probBody.innerHTML = pSorted.map(([name, c]) => {
+        const pct = pBroadcastTotal > 0 ? ((c / pBroadcastTotal) * 100).toFixed(1) : 0;
+        return `<tr><td style="font-weight: 500;">${name}</td><td style="font-weight:600">${c} 個</td><td><div class="prob-bar-container"><div class="prob-bar-bg"><div class="prob-bar-fill" style="width:${pct}%"></div></div><span class="prob-text">${pct}%</span></div></td></tr>`;
+      }).join('');
+    }
+
+    tbl.querySelector('thead').innerHTML = `<tr><th>週次</th><th>獲得品項內容 (數量)</th><th>廣播品項單週累計</th></tr>`;
+    let html = '';
+    WEEKS.forEach(w => {
+      const rec = getRecordObj(targetPlayer.id, w.key);
+      const allItems = Object.entries(rec).filter(([n, _]) => PRIZES.includes(n));
+      
+      if(allItems.length === 0) {
+        html += `<tr><td style="color:var(--text-secondary)">${w.label}</td><td><span class="badge badge-none">—</span></td><td>0</td></tr>`;
+      } else {
+        let broadcastSum = 0;
+        const badges = allItems.map(([n, c]) => { 
+          if(BROADCAST_ITEMS.includes(n)) {
+            broadcastSum += c; 
+            return `<span class="badge badge-prize" style="margin:2px; background:var(--bg-success); color:var(--text-success); border-color:var(--border-success); font-weight:600;">${n} x${c}</span>`; 
+          }
+          return `<span class="badge badge-none" style="margin:2px; opacity:0.6;">${n} x${c}</span>`; 
+        }).join(' ');
+        
+        const rowClass = broadcastSum > 0 ? 'class="highlight"' : '';
+        html += `<tr ${rowClass}><td style="color:var(--text-secondary)">${w.label}</td><td>${badges}</td><td style="font-weight:600; color:var(--text-success)">${broadcastSum}</td></tr>`;
+      }
+    });
+    tbl.querySelector('tbody').innerHTML = html;
+  }
+}
+
+function renderManage(){
+  const el = document.getElementById('player-manage-list');
+  if(!state.players || !state.players.length) {
+    el.innerHTML = `<div style="color:var(--text-muted); font-size:13px; padding:10px 0;">目前無任何成員。</div>`;
+    return;
+  }
+  el.innerHTML=state.players.map(p=>`
+    <div class="prize-row" style="margin-bottom:6px;grid-column:span 1; cursor:default;">
+      <label style="flex:1">${p.name}</label>
+      <button class="btn" onclick="removePlayer('${p.id}')" style="padding:4px 8px;font-size:12px">刪除</button>
+    </div>`).join('');
+}
+
+function addPlayer(){
+  const inp=document.getElementById('new-player-input');
+  const name=inp.value.trim();
+  if(!name)return;
+  const id='p'+Date.now();
+  state.players.push({id,name});
+  inp.value='';
+  selectPlayer(id); 
+  syncToCloud();
+}
+
+function addFirstPlayer(){
+  const inp = document.getElementById('first-player-input');
+  const name = inp.value.trim();
+  if(!name) return;
+  const id = 'p' + Date.now();
+  state.players.push({id, name});
+  selectPlayer(id); 
+  syncToCloud();
+}
+
+function removePlayer(id){
+  state.players=state.players.filter(p=>p.id!==id);
+  if(state.records[id]) delete state.records[id];
+  if(state.activePlayer===id){
+    logoutPlayer(); 
+  } else {
+    syncToCloud();
+  }
+}
+
+function switchTab(t){
+  document.querySelectorAll('.tab').forEach((el,i)=>{
+    const tabs=['record','stats','players'];
+    el.classList.toggle('active',tabs[i]===t);
+  });
+  document.querySelectorAll('.section').forEach(el=>el.classList.remove('active'));
+  document.getElementById('tab-'+t).classList.add('active');
+  if(t==='stats') renderStats();
+  if(t==='players') renderManage();
+}
+
+function render(){renderPlayers();renderWeeks();renderPrizes();}
+</script>
+</body>
+</html>
